@@ -23,8 +23,7 @@ export default async (req) => {
     if (req.method === 'GET') {
       const config = (await store.get('config', { type: 'json' })) || {
         openTime: '',
-        closeTime: '',
-        emailDomain: ''
+        closeTime: ''
       };
       const registrants = (await store.get('registrants', { type: 'json' })) || [];
       const votes = (await store.get('votes', { type: 'json' })) || [];
@@ -38,8 +37,7 @@ export default async (req) => {
       if (action === 'saveConfig') {
         const config = {
           openTime: body.openTime || '',
-          closeTime: body.closeTime || '',
-          emailDomain: (body.emailDomain || '').trim()
+          closeTime: body.closeTime || ''
         };
         await store.setJSON('config', config);
         return json(200, { ok: true, config });

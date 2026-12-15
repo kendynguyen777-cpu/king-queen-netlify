@@ -6,6 +6,16 @@ const json = (status, body) =>
     headers: { 'Content-Type': 'application/json; charset=utf-8' }
   });
 
+function parseLocalAsVN(str) {
+  if (!str) return 0;
+  if (/[Zz]|[+-]\d{2}:?\d{2}$/.test(str)) {
+    const t = Date.parse(str);
+    return Number.isNaN(t) ? 0 : t;
+  }
+  const t = Date.parse(`${str}+07:00`);
+  return Number.isNaN(t) ? 0 : t;
+}
+
 export default async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'Method not allowed' });
 
@@ -21,11 +31,11 @@ export default async (req) => {
     const store = getStore('king-queen-store');
     const config = (await store.get('config', { type: 'json' })) || {};
     const now = Date.now();
-    const openTs = config.openTime ? Date.parse(config.openTime) : 0;
-    const closeTs = config.closeTime ? Date.parse(config.closeTime) : 0;
+    const openTs = parseLocalAsVN(config.openTime);
+    const closeTs = parseLocalAsVN(config.closeTime);
 
     if ((openTs && now < openTs) || (closeTs && now >= closeTs)) {
-      return json(400, { error: 'Hiện không nằm trong thời gian bầu chọn.' });
+      return json(400, { error: 'Hiện không nằm trong giai đoạn bầu chọn.' });
     }
 
     const registrants = (await store.get('registrants', { type: 'json' })) || [];

@@ -6,6 +6,16 @@ const json = (status, body) =>
     headers: { 'Content-Type': 'application/json; charset=utf-8' }
   });
 
+function parseLocalAsVN(str) {
+  if (!str) return 0;
+  if (/[Zz]|[+-]\d{2}:?\d{2}$/.test(str)) {
+    const t = Date.parse(str);
+    return Number.isNaN(t) ? 0 : t;
+  }
+  const t = Date.parse(`${str}+07:00`);
+  return Number.isNaN(t) ? 0 : t;
+}
+
 function toUpperNoAccent(str = '') {
   return str
     .normalize('NFD')
@@ -24,7 +34,6 @@ export default async (req) => {
     const payload = await req.json();
     const cleanName = toUpperNoAccent(payload.name || '');
     const gender = payload.gender === 'Nữ' ? 'Nữ' : payload.gender === 'Nam' ? 'Nam' : '';
-    const email = (payload.email || '').trim().toLowerCase();
 
     if (!cleanName || cleanName.split(' ').length < 2) {
       return json(400, { error: 'Vui lòng nhập đầy đủ họ và tên viết hoa không dấu.' });
@@ -36,17 +45,10 @@ export default async (req) => {
     const store = getStore('king-queen-store');
     const config = (await store.get('config', { type: 'json' })) || {};
     const now = Date.now();
-    const openTs = config.openTime ? Date.parse(config.openTime) : 0;
+    const openTs = parseLocalAsVN(config.openTime);
 
     if (openTs && now >= openTs) {
-      return json(400, { error: 'Đã hết thời gian đăng ký.' });
-    }
-
-    if (config.emailDomain) {
-      const domain = config.emailDomain.replace(/^@/, '').trim().toLowerCase();
-      if (!email || !email.endsWith('@' + domain)) {
-        return json(400, { error: `Vui lòng nhập email công ty đuôi @${domain}.` });
-      }
+      return json(400, { error: 'Đã kết thúc giai đoạn check-in.' });
     }
 
     const registrants = (await store.get('registrants', { type: 'json' })) || [];
@@ -54,7 +56,6 @@ export default async (req) => {
       id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       name: cleanName,
       gender,
-      email,
       createdAt: now
     };
 
@@ -63,6 +64,6 @@ export default async (req) => {
 
     return json(200, { ok: true, id: entry.id, name: entry.name, gender: entry.gender });
   } catch (err) {
-    return json(500, { error: err.message || 'Lỗi lưu đăng ký.' });
+    return json(500, { error: err.message || 'Lỗi lưu check-in.' });
   }
 };

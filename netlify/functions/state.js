@@ -9,21 +9,30 @@ const json = (status, body) =>
     }
   });
 
+function parseLocalAsVN(str) {
+  if (!str) return 0;
+  if (/[Zz]|[+-]\d{2}:?\d{2}$/.test(str)) {
+    const t = Date.parse(str);
+    return Number.isNaN(t) ? 0 : t;
+  }
+  const t = Date.parse(`${str}+07:00`);
+  return Number.isNaN(t) ? 0 : t;
+}
+
 export default async () => {
   try {
     const store = getStore('king-queen-store');
     const config = (await store.get('config', { type: 'json' })) || {
       openTime: '',
-      closeTime: '',
-      emailDomain: ''
+      closeTime: ''
     };
     const registrants = (await store.get('registrants', { type: 'json' })) || [];
     const votes = (await store.get('votes', { type: 'json' })) || [];
     const recentEvents = (await store.get('recentEvents', { type: 'json' })) || [];
 
     const now = Date.now();
-    const openTs = config.openTime ? Date.parse(config.openTime) : 0;
-    const closeTs = config.closeTime ? Date.parse(config.closeTime) : 0;
+    const openTs = parseLocalAsVN(config.openTime);
+    const closeTs = parseLocalAsVN(config.closeTime);
 
     let phase = 'waiting_open';
     if (openTs && now < openTs) {
@@ -81,6 +90,8 @@ export default async () => {
       phase,
       openTime: config.openTime || '',
       closeTime: config.closeTime || '',
+      openTs,
+      closeTs,
       registrantCount: registrants.length,
       voteCount: votes.length,
       kingCandidates: phase === 'voting' ? kingCandidates : [],
