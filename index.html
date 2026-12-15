@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tham gia bầu chọn</title>
+  <title>Đăng ký tham gia</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
-    .card { width: 100%; max-width: 440px; background: #1e293b; border-radius: 18px; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,.4); }
+    .card { width: 100%; max-width: 440px; background: #1e293b; border-radius: 18px; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,.45); }
     h1 { margin: 0 0 18px; font-size: 20px; text-align: center; }
     label { display: block; margin: 12px 0 6px; font-size: 14px; color: #cbd5e1; }
     input, select { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 15px; }
@@ -21,7 +21,7 @@
     .choice-list { display: grid; gap: 8px; max-height: 200px; overflow-y: auto; }
     .choice-btn { margin-top: 0; padding: 10px 12px; font-size: 14px; text-align: left; background: #0f172a; border: 1px solid #334155; }
     .choice-btn.selected { background: #2563eb; border-color: #60a5fa; }
-    .result-box { background: #0f172a; padding: 14px; border-radius: 12px; margin-top: 12px; }
+    .result-box { background: #0f172a; padding: 14px; border-radius: 12px; margin-top: 12px; line-height: 1.6; }
   </style>
 </head>
 <body>
@@ -52,13 +52,13 @@
     </div>
 
     <div id="view-voting" style="display:none;">
-      <h1>Bầu chọn</h1>
+      <h1>Bầu chọn King & Queen</h1>
       <div id="closeCountdown" class="countdown">--:--</div>
 
-      <div class="section-title">Chọn 1 King</div>
+      <div class="section-title">👑 Chọn 1 King</div>
       <div id="kingChoices" class="choice-list"></div>
 
-      <div class="section-title">Chọn 1 Queen</div>
+      <div class="section-title">👸 Chọn 1 Queen</div>
       <div id="queenChoices" class="choice-list"></div>
 
       <button id="btnVote" disabled>Gửi phiếu bầu</button>
@@ -77,7 +77,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'kq_voter_session';
+    const STORAGE_KEY = 'kq_voter_session_v2';
     let session = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     let selectedKing = null;
     let selectedQueen = null;
@@ -98,25 +98,29 @@
       msgEl.className = 'msg';
       msgEl.textContent = 'Đang gửi...';
 
-      const res = await fetch('/api/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: fullNameEl.value,
-          gender: document.getElementById('gender').value,
-          email: document.getElementById('email').value
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) {
+      try {
+        const res = await fetch('/api/register', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: fullNameEl.value,
+            gender: document.getElementById('gender').value,
+            email: document.getElementById('email').value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          msgEl.className = 'msg err';
+          msgEl.textContent = data.error || 'Không thể đăng ký.';
+          return;
+        }
+        session = { id: data.id, name: data.name, gender: data.gender };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+        pollState();
+      } catch (e) {
         msgEl.className = 'msg err';
-        msgEl.textContent = data.error || 'Không thể đăng ký.';
-        return;
+        msgEl.textContent = 'Lỗi kết nối máy chủ.';
       }
-
-      session = { id: data.id, name: data.name, gender: data.gender };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
-      renderByState();
     });
 
     function fmtTime(ms) {
@@ -124,6 +128,13 @@
       const s = Math.floor(ms / 1000);
       const m = Math.floor(s / 60);
       return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+    }
+
+    function setKing(id) { selectedKing = id; }
+    function setQueen(id) { selectedQueen = id; }
+
+    function updateVoteButton() {
+      document.getElementById('btnVote').disabled = hasVoted || !selectedKing || !selectedQueen || !session;
     }
 
     function renderChoices(containerId, list, currentId, onPick) {
@@ -144,13 +155,6 @@
           };
           box.appendChild(btn);
         });
-    }
-
-    function setKing(id) { selectedKing = id; }
-    function setQueen(id) { selectedQueen = id; }
-
-    function updateVoteButton() {
-      document.getElementById('btnVote').disabled = hasVoted || !selectedKing || !selectedQueen;
     }
 
     document.getElementById('btnVote').addEventListener('click', async () => {
@@ -186,44 +190,42 @@
     }
 
     async function pollState() {
-      const res = await fetch('/api/state');
-      if (!res.ok) return;
-      const st = await res.json();
-      const now = Date.now();
-      const openTs = st.openTime ? Date.parse(st.openTime) : 0;
-      const closeTs = st.closeTime ? Date.parse(st.closeTime) : 0;
+      try {
+        const res = await fetch('/api/state');
+        if (!res.ok) return;
+        const st = await res.json();
+        const now = Date.now();
+        const openTs = st.openTime ? Date.parse(st.openTime) : 0;
+        const closeTs = st.closeTime ? Date.parse(st.closeTime) : 0;
 
-      if (st.phase === 'waiting_open') {
-        if (!session) {
-          showView('view-register');
-        } else {
-          showView('view-waiting');
-          document.getElementById('openCountdown').textContent = fmtTime(openTs - now);
+        if (st.phase === 'waiting_open') {
+          if (!session) {
+            showView('view-register');
+          } else {
+            showView('view-waiting');
+            document.getElementById('openCountdown').textContent = openTs ? fmtTime(openTs - now) : 'Chờ mở...';
+          }
+        } else if (st.phase === 'voting') {
+          showView('view-voting');
+          document.getElementById('closeCountdown').textContent = closeTs ? fmtTime(closeTs - now) : 'Đang mở';
+          renderChoices('kingChoices', st.kingCandidates || [], selectedKing, setKing);
+          renderChoices('queenChoices', st.queenCandidates || [], selectedQueen, setQueen);
+        } else if (st.phase === 'closed') {
+          const elapsedAfterClose = closeTs ? now - closeTs : 25000;
+          if (elapsedAfterClose < 25000) {
+            showView('view-reveal-wait');
+          } else if (st.results) {
+            showView('view-results');
+            const kNames = (st.results.kingWinners || []).map((x) => `${x.name} (${x.count})`).join(', ');
+            const qNames = (st.results.queenWinners || []).map((x) => `${x.name} (${x.count})`).join(', ');
+            document.getElementById('finalSummary').innerHTML = `
+              <div>👑 <strong>King:</strong> ${kNames || '—'}</div>
+              <div>👸 <strong>Queen:</strong> ${qNames || '—'}</div>
+              <div>Tổng phiếu hợp lệ: ${st.results.totalVotes}</div>
+            `;
+          }
         }
-      } else if (st.phase === 'voting') {
-        showView('view-voting');
-        document.getElementById('closeCountdown').textContent = closeTs ? fmtTime(closeTs - now) : 'Đang mở';
-        renderChoices('kingChoices', st.kingCandidates || [], selectedKing, setKing);
-        renderChoices('queenChoices', st.queenCandidates || [], selectedQueen, setQueen);
-      } else if (st.phase === 'closed') {
-        const elapsedAfterClose = closeTs ? now - closeTs : 25000;
-        if (elapsedAfterClose < 25000) {
-          showView('view-reveal-wait');
-        } else if (st.results) {
-          showView('view-results');
-          const kNames = (st.results.kingWinners || []).map((x) => `${x.name} (${x.count})`).join(', ');
-          const qNames = (st.results.queenWinners || []).map((x) => `${x.name} (${x.count})`).join(', ');
-          document.getElementById('finalSummary').innerHTML = `
-            <p><strong>King:</strong> ${kNames || '—'}</p>
-            <p><strong>Queen:</strong> ${qNames || '—'}</p>
-            <p>Tổng phiếu hợp lệ: ${st.results.totalVotes}</p>
-          `;
-        }
-      }
-    }
-
-    function renderByState() {
-      pollState();
+      } catch (e) {}
     }
 
     pollState();
