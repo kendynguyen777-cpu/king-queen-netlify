@@ -3,12 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Đăng ký tham gia</title>
+  <title>Check-in & Bầu chọn</title>
   <style>
     * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: #0f172a; color: #f8fafc; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
     .card { width: 100%; max-width: 440px; background: #1e293b; border-radius: 18px; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,.45); }
-    h1 { margin: 0 0 18px; font-size: 20px; text-align: center; }
+    .stage-banner { text-align: center; padding: 8px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: 1px; margin-bottom: 14px; text-transform: uppercase; }
+    .banner-checkin { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .banner-voting { background: rgba(74, 222, 128, 0.18); color: #4ade80; border: 1px solid rgba(74, 222, 128, 0.4); }
+    .banner-ended { background: rgba(248, 113, 113, 0.18); color: #f87171; border: 1px solid rgba(248, 113, 113, 0.4); }
+    h1 { margin: 0 0 16px; font-size: 20px; text-align: center; }
     label { display: block; margin: 12px 0 6px; font-size: 14px; color: #cbd5e1; }
     input, select { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 15px; }
     input.upper-name { text-transform: uppercase; letter-spacing: 0.5px; }
@@ -21,13 +25,15 @@
     .choice-list { display: grid; gap: 8px; max-height: 200px; overflow-y: auto; }
     .choice-btn { margin-top: 0; padding: 10px 12px; font-size: 14px; text-align: left; background: #0f172a; border: 1px solid #334155; }
     .choice-btn.selected { background: #2563eb; border-color: #60a5fa; }
-    .result-box { background: #0f172a; padding: 14px; border-radius: 12px; margin-top: 12px; line-height: 1.6; }
+    .result-box { background: #0f172a; padding: 14px; border-radius: 12px; margin-top: 12px; line-height: 1.65; }
   </style>
 </head>
 <body>
   <div class="card">
+    <div id="stageBanner" class="stage-banner banner-checkin">GIAI ĐOẠN CHECK-IN</div>
+
     <div id="view-register">
-      <h1>Đăng ký tham gia</h1>
+      <h1>Check-in tham gia</h1>
       <label for="fullName">Họ và tên (đầy đủ viết hoa không dấu)</label>
       <input id="fullName" class="upper-name" type="text" placeholder="VD: NGUYEN THI MONG THU" autocomplete="off" />
 
@@ -38,16 +44,14 @@
         <option value="Nữ">Nữ</option>
       </select>
 
-      <label for="email">Email công ty (nếu yêu cầu)</label>
-      <input id="email" type="email" placeholder="ten@congty.com" />
-
-      <button id="btnRegister">Xác nhận</button>
+      <button id="btnRegister">Xác nhận check-in</button>
       <div id="regMsg" class="msg"></div>
     </div>
 
     <div id="view-waiting" style="display:none;">
-      <h1>Đã ghi nhận thông tin</h1>
-      <div class="msg">Vui lòng chờ đến giờ bắt đầu.</div>
+      <h1>Đã check-in thành công</h1>
+      <div id="checkedUser" class="msg"></div>
+      <div class="msg">Đang trong giai đoạn check-in. Vui lòng chờ đến giờ mở bầu chọn.</div>
       <div id="openCountdown" class="countdown">--:--</div>
     </div>
 
@@ -65,19 +69,15 @@
       <div id="voteMsg" class="msg"></div>
     </div>
 
-    <div id="view-reveal-wait" style="display:none;">
-      <h1>Đang tổng hợp kết quả...</h1>
-      <div class="msg">Vui lòng hướng lên màn hình chiếu.</div>
-    </div>
-
-    <div id="view-results" style="display:none;">
-      <h1>Kết quả chung cuộc</h1>
-      <div id="finalSummary" class="result-box"></div>
+    <div id="view-ended" style="display:none;">
+      <h1>ĐÃ KẾT THÚC BẦU CHỌN</h1>
+      <div id="endedStatusText" class="msg">Thời gian bầu chọn đã khép lại. Vui lòng hướng lên màn hình chiếu.</div>
+      <div id="finalSummary" class="result-box" style="display:none;"></div>
     </div>
   </div>
 
   <script>
-    const STORAGE_KEY = 'kq_voter_session_v2';
+    const STORAGE_KEY = 'kq_voter_session_v4';
     let session = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
     let selectedKing = null;
     let selectedQueen = null;
@@ -85,18 +85,17 @@
 
     const fullNameEl = document.getElementById('fullName');
     fullNameEl.addEventListener('input', () => {
-      const noAccent = fullNameEl.value
+      fullNameEl.value = fullNameEl.value
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/đ/gi, 'D')
         .toUpperCase();
-      fullNameEl.value = noAccent;
     });
 
     document.getElementById('btnRegister').addEventListener('click', async () => {
       const msgEl = document.getElementById('regMsg');
       msgEl.className = 'msg';
-      msgEl.textContent = 'Đang gửi...';
+      msgEl.textContent = 'Đang gửi check-in...';
 
       try {
         const res = await fetch('/api/register', {
@@ -104,14 +103,13 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             name: fullNameEl.value,
-            gender: document.getElementById('gender').value,
-            email: document.getElementById('email').value
+            gender: document.getElementById('gender').value
           })
         });
         const data = await res.json();
         if (!res.ok) {
           msgEl.className = 'msg err';
-          msgEl.textContent = data.error || 'Không thể đăng ký.';
+          msgEl.textContent = data.error || 'Không thể check-in.';
           return;
         }
         session = { id: data.id, name: data.name, gender: data.gender };
@@ -130,6 +128,12 @@
       return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
     }
 
+    function setBanner(type, text) {
+      const b = document.getElementById('stageBanner');
+      b.className = `stage-banner ${type}`;
+      b.textContent = text;
+    }
+
     function setKing(id) { selectedKing = id; }
     function setQueen(id) { selectedQueen = id; }
 
@@ -140,21 +144,24 @@
     function renderChoices(containerId, list, currentId, onPick) {
       const box = document.getElementById(containerId);
       box.innerHTML = '';
-      list
-        .filter((item) => !session || item.id !== session.id)
-        .forEach((item) => {
-          const btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'choice-btn' + (currentId === item.id ? ' selected' : '');
-          btn.textContent = item.name;
-          btn.disabled = hasVoted;
-          btn.onclick = () => {
-            onPick(item.id);
-            updateVoteButton();
-            renderChoices(containerId, list, onPick === setKing ? selectedKing : selectedQueen, onPick);
-          };
-          box.appendChild(btn);
-        });
+      const filtered = list.filter((item) => !session || item.id !== session.id);
+      if (!filtered.length) {
+        box.innerHTML = '<div class="msg">Chưa có ứng viên nào.</div>';
+        return;
+      }
+      filtered.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-btn' + (currentId === item.id ? ' selected' : '');
+        btn.textContent = item.name;
+        btn.disabled = hasVoted;
+        btn.onclick = () => {
+          onPick(item.id);
+          updateVoteButton();
+          renderChoices(containerId, list, onPick === setKing ? selectedKing : selectedQueen, onPick);
+        };
+        box.appendChild(btn);
+      });
     }
 
     document.getElementById('btnVote').addEventListener('click', async () => {
@@ -184,7 +191,7 @@
     });
 
     function showView(id) {
-      ['view-register', 'view-waiting', 'view-voting', 'view-reveal-wait', 'view-results'].forEach((v) => {
+      ['view-register', 'view-waiting', 'view-voting', 'view-ended'].forEach((v) => {
         document.getElementById(v).style.display = v === id ? 'block' : 'none';
       });
     }
@@ -194,31 +201,42 @@
         const res = await fetch('/api/state');
         if (!res.ok) return;
         const st = await res.json();
-        const now = Date.now();
-        const openTs = st.openTime ? Date.parse(st.openTime) : 0;
-        const closeTs = st.closeTime ? Date.parse(st.closeTime) : 0;
+        const serverNow = st.now || Date.now();
+        const openTs = st.openTs || 0;
+        const closeTs = st.closeTs || 0;
 
         if (st.phase === 'waiting_open') {
+          setBanner('banner-checkin', 'GIAI ĐOẠN CHECK-IN');
           if (!session) {
             showView('view-register');
           } else {
             showView('view-waiting');
-            document.getElementById('openCountdown').textContent = openTs ? fmtTime(openTs - now) : 'Chờ mở...';
+            document.getElementById('checkedUser').textContent = `${session.name} (${session.gender})`;
+            document.getElementById('openCountdown').textContent = openTs ? fmtTime(openTs - serverNow) : 'Chờ mở...';
           }
         } else if (st.phase === 'voting') {
+          setBanner('banner-voting', 'GIAI ĐOẠN BẦU CHỌN');
           showView('view-voting');
-          document.getElementById('closeCountdown').textContent = closeTs ? fmtTime(closeTs - now) : 'Đang mở';
+          document.getElementById('closeCountdown').textContent = closeTs ? fmtTime(closeTs - serverNow) : 'Đang mở';
           renderChoices('kingChoices', st.kingCandidates || [], selectedKing, setKing);
           renderChoices('queenChoices', st.queenCandidates || [], selectedQueen, setQueen);
-        } else if (st.phase === 'closed') {
-          const elapsedAfterClose = closeTs ? now - closeTs : 25000;
+          updateVoteButton();
+        } else {
+          setBanner('banner-ended', 'ĐÃ KẾT THÚC BẦU CHỌN');
+          showView('view-ended');
+          const elapsedAfterClose = closeTs ? serverNow - closeTs : 25000;
+          const summaryEl = document.getElementById('finalSummary');
+          const statusEl = document.getElementById('endedStatusText');
+
           if (elapsedAfterClose < 25000) {
-            showView('view-reveal-wait');
+            statusEl.textContent = 'ĐÃ KẾT THÚC BẦU CHỌN — Đang công bố kết quả trên màn hình chiếu...';
+            summaryEl.style.display = 'none';
           } else if (st.results) {
-            showView('view-results');
+            statusEl.textContent = 'ĐÃ KẾT THÚC BẦU CHỌN';
+            summaryEl.style.display = 'block';
             const kNames = (st.results.kingWinners || []).map((x) => `${x.name} (${x.count})`).join(', ');
             const qNames = (st.results.queenWinners || []).map((x) => `${x.name} (${x.count})`).join(', ');
-            document.getElementById('finalSummary').innerHTML = `
+            summaryEl.innerHTML = `
               <div>👑 <strong>King:</strong> ${kNames || '—'}</div>
               <div>👸 <strong>Queen:</strong> ${qNames || '—'}</div>
               <div>Tổng phiếu hợp lệ: ${st.results.totalVotes}</div>

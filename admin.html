@@ -15,8 +15,12 @@
     button { margin-top: 12px; margin-right: 8px; padding: 10px 16px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }
     button.danger { background: #dc2626; }
     .row { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: #0f172a; border-radius: 8px; margin-top: 8px; font-size: 14px; }
-    .previews { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-    .previews img { width: 100%; height: 150px; object-fit: cover; border-radius: 10px; background: #0f172a; }
+    .previews { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+    .preview-card { background: #0f172a; border-radius: 12px; padding: 10px; border: 1px solid #334155; }
+    .preview-title { font-size: 12px; font-weight: 700; color: #94a3b8; margin-bottom: 8px; text-align: center; }
+    .previews img { width: 100%; height: 180px; object-fit: cover; border-radius: 8px; display: none; background: #020617; }
+    .previews img.visible { display: block; }
+    .empty-box { width: 100%; height: 180px; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 13px; background: #020617; }
     .status { margin-top: 10px; font-size: 13px; color: #4ade80; }
     .err { color: #f87171; }
   </style>
@@ -33,15 +37,12 @@
 
     <div id="dashboard" style="display:none;" class="wrap">
       <div class="panel">
-        <h2>Cấu hình thời gian & Email</h2>
-        <label for="openTime">Giờ mở bầu chọn (tự động chốt danh sách đăng ký)</label>
+        <h2>Cấu hình thời gian check-in & bầu chọn</h2>
+        <label for="openTime">Giờ mở bầu chọn (kết thúc giai đoạn check-in)</label>
         <input id="openTime" type="datetime-local" />
 
-        <label for="closeTime">Giờ chốt bầu chọn</label>
+        <label for="closeTime">Giờ chốt bầu chọn (kết thúc giai đoạn bầu chọn)</label>
         <input id="closeTime" type="datetime-local" />
-
-        <label for="emailDomain">Đuôi email công ty (để trống nếu không bắt buộc)</label>
-        <input id="emailDomain" type="text" placeholder="congty.com" />
 
         <button id="btnSaveConfig">Lưu cấu hình</button>
         <button id="btnResetVotes" class="danger">Xóa phiếu bầu</button>
@@ -51,23 +52,31 @@
 
       <div class="panel">
         <h2>Ảnh nền màn hình chiếu (Lưu vào KV / Netlify Blobs)</h2>
-        <label for="kingBgFile">Ảnh nền nửa trái — KING (nên dưới 1.5MB)</label>
+        <label for="kingBgFile">Ảnh nền nửa trái — KING (chọn là hiển thị ngay, nên dưới 1.5MB)</label>
         <input id="kingBgFile" type="file" accept="image/*" />
 
-        <label for="queenBgFile">Ảnh nền nửa phải — QUEEN (nên dưới 1.5MB)</label>
+        <label for="queenBgFile">Ảnh nền nửa phải — QUEEN (chọn là hiển thị ngay, nên dưới 1.5MB)</label>
         <input id="queenBgFile" type="file" accept="image/*" />
 
         <button id="btnSaveBg">Lưu 2 ảnh nền vào KV</button>
         <div id="bgMsg" class="status"></div>
 
         <div class="previews">
-          <img id="kingBgPreview" alt="King BG" />
-          <img id="queenBgPreview" alt="Queen BG" />
+          <div class="preview-card">
+            <div class="preview-title">ẢNH NỀN KING</div>
+            <img id="kingBgPreview" alt="King BG" />
+            <div id="kingBgEmpty" class="empty-box">Chưa có ảnh</div>
+          </div>
+          <div class="preview-card">
+            <div class="preview-title">ẢNH NỀN QUEEN</div>
+            <img id="queenBgPreview" alt="Queen BG" />
+            <div id="queenBgEmpty" class="empty-box">Chưa có ảnh</div>
+          </div>
         </div>
       </div>
 
       <div class="panel">
-        <h2>Danh sách đã đăng ký (<span id="regCount">0</span>) — Phiếu đã gửi: <span id="voteCount">0</span></h2>
+        <h2>Danh sách đã check-in (<span id="regCount">0</span>) — Phiếu đã gửi: <span id="voteCount">0</span></h2>
         <div id="regList"></div>
       </div>
     </div>
@@ -83,6 +92,20 @@
       'x-admin-key': key
     });
 
+    function showPreviewImage(imgId, emptyId, src) {
+      const img = document.getElementById(imgId);
+      const empty = document.getElementById(emptyId);
+      if (src) {
+        img.src = src;
+        img.classList.add('visible');
+        empty.style.display = 'none';
+      } else {
+        img.removeAttribute('src');
+        img.classList.remove('visible');
+        empty.style.display = 'flex';
+      }
+    }
+
     function readFileAsDataUrl(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -96,14 +119,18 @@
       const f = e.target.files[0];
       if (!f) return;
       kingBgData = await readFileAsDataUrl(f);
-      document.getElementById('kingBgPreview').src = kingBgData;
+      showPreviewImage('kingBgPreview', 'kingBgEmpty', kingBgData);
+      document.getElementById('bgMsg').className = 'status';
+      document.getElementById('bgMsg').textContent = 'Đã hiển thị ảnh KING. Nhớ bấm "Lưu 2 ảnh nền vào KV" để áp dụng lên màn hình chiếu.';
     });
 
     document.getElementById('queenBgFile').addEventListener('change', async (e) => {
       const f = e.target.files[0];
       if (!f) return;
       queenBgData = await readFileAsDataUrl(f);
-      document.getElementById('queenBgPreview').src = queenBgData;
+      showPreviewImage('queenBgPreview', 'queenBgEmpty', queenBgData);
+      document.getElementById('bgMsg').className = 'status';
+      document.getElementById('bgMsg').textContent = 'Đã hiển thị ảnh QUEEN. Nhớ bấm "Lưu 2 ảnh nền vào KV" để áp dụng lên màn hình chiếu.';
     });
 
     document.getElementById('btnLogin').addEventListener('click', async () => {
@@ -130,11 +157,11 @@
       const data = await res.json();
       if (data.kingBg) {
         kingBgData = data.kingBg;
-        document.getElementById('kingBgPreview').src = data.kingBg;
+        showPreviewImage('kingBgPreview', 'kingBgEmpty', kingBgData);
       }
       if (data.queenBg) {
         queenBgData = data.queenBg;
-        document.getElementById('queenBgPreview').src = data.queenBg;
+        showPreviewImage('queenBgPreview', 'queenBgEmpty', queenBgData);
       }
     }
 
@@ -162,7 +189,6 @@
       const data = await res.json();
       document.getElementById('openTime').value = data.config.openTime || '';
       document.getElementById('closeTime').value = data.config.closeTime || '';
-      document.getElementById('emailDomain').value = data.config.emailDomain || '';
       document.getElementById('regCount').textContent = data.registrants.length;
       document.getElementById('voteCount').textContent = data.voteCount;
 
@@ -171,7 +197,7 @@
       data.registrants.forEach((r) => {
         const div = document.createElement('div');
         div.className = 'row';
-        div.innerHTML = `<span><strong>${r.name}</strong> (${r.gender}) ${r.email ? '- ' + r.email : ''}</span>`;
+        div.innerHTML = `<span><strong>${r.name}</strong> (${r.gender})</span>`;
         const del = document.createElement('button');
         del.className = 'danger';
         del.style.marginTop = '0';
@@ -197,8 +223,7 @@
         body: JSON.stringify({
           action: 'saveConfig',
           openTime: document.getElementById('openTime').value,
-          closeTime: document.getElementById('closeTime').value,
-          emailDomain: document.getElementById('emailDomain').value
+          closeTime: document.getElementById('closeTime').value
         })
       });
       document.getElementById('cfgMsg').textContent = res.ok ? 'Đã lưu cấu hình.' : 'Lỗi lưu cấu hình.';

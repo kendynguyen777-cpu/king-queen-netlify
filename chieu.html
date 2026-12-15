@@ -7,7 +7,7 @@
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body { width: 100vw; height: 100vh; overflow: hidden; background: #050816; color: #fff; display: flex; flex-direction: column; }
-    .topbar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; gap: 14px; align-items: center; background: rgba(15,23,42,0.82); padding: 8px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); font-size: 16px; font-weight: 700; }
+    .topbar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; gap: 14px; align-items: center; background: rgba(15,23,42,0.85); padding: 8px 20px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18); font-size: 16px; font-weight: 800; letter-spacing: 0.5px; }
     .sound-btn { position: fixed; top: 12px; right: 16px; z-index: 50; padding: 8px 14px; border-radius: 10px; border: none; background: #f59e0b; color: #0f172a; font-weight: 700; cursor: pointer; }
     .test-btn { position: fixed; bottom: 14px; right: 16px; z-index: 50; padding: 8px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(30,41,59,0.85); color: #cbd5e1; font-weight: 600; cursor: pointer; }
     .stage { flex: 1; display: grid; grid-template-columns: 1fr 1fr; width: 100%; height: 100%; }
@@ -37,7 +37,7 @@
 </head>
 <body>
   <div class="topbar">
-    <span id="phaseLabel">Đang chờ</span>
+    <span id="phaseLabel">GIAI ĐOẠN CHECK-IN</span>
     <span>|</span>
     <span id="timerLabel">--:--</span>
     <span>|</span>
@@ -144,10 +144,13 @@
     let lastKingPicked = '';
     let lastQueenPicked = '';
     let latestState = null;
+    let serverOffsetMs = 0;
     let testMode = false;
     let ufoSoundPlayed = false;
     let fanfarePlayed = false;
     let lastRevealedWordCount = { king: 0, queen: 0 };
+    let lastKingBg = '';
+    let lastQueenBg = '';
 
     document.getElementById('btnTestShow').addEventListener('click', () => {
       stageAudio.unlock();
@@ -159,7 +162,7 @@
 
       latestState = {
         phase: 'closed',
-        closeTime: new Date().toISOString(),
+        closeTs: Date.now() + serverOffsetMs,
         voteCount: 36,
         results: {
           kings: [
@@ -190,8 +193,14 @@
         const res = await fetch('/api/background');
         if (!res.ok) return;
         const bg = await res.json();
-        if (bg.kingBg) document.getElementById('kingHalf').style.backgroundImage = `url("${bg.kingBg}")`;
-        if (bg.queenBg) document.getElementById('queenHalf').style.backgroundImage = `url("${bg.queenBg}")`;
+        if (bg.kingBg && bg.kingBg !== lastKingBg) {
+          lastKingBg = bg.kingBg;
+          document.getElementById('kingHalf').style.backgroundImage = `url("${bg.kingBg}")`;
+        }
+        if (bg.queenBg && bg.queenBg !== lastQueenBg) {
+          lastQueenBg = bg.queenBg;
+          document.getElementById('queenHalf').style.backgroundImage = `url("${bg.queenBg}")`;
+        }
       } catch (e) {}
     }
 
@@ -202,7 +211,7 @@
 
       if (secSinceClose < 10) {
         const left = Math.ceil(10 - secSinceClose);
-        el.innerHTML = `<div class="sub-label">Đang tổng hợp phiếu bầu</div><div class="picked-name">${left}</div>`;
+        el.innerHTML = `<div class="sub-label">ĐÃ KẾT THÚC BẦU CHỌN</div><div class="picked-name">${left}</div>`;
         return;
       }
 
@@ -259,23 +268,23 @@
 
     function renderLoop() {
       if (latestState) {
-        const now = Date.now();
+        const now = Date.now() + serverOffsetMs;
         const st = latestState;
-        const openTs = st.openTime ? Date.parse(st.openTime) : 0;
-        const closeTs = st.closeTime ? Date.parse(st.closeTime) : 0;
+        const openTs = st.openTs || 0;
+        const closeTs = st.closeTs || 0;
         document.getElementById('totalVotesLabel').textContent = `${st.voteCount || 0} phiếu`;
 
         if (st.phase === 'waiting_open') {
-          document.getElementById('phaseLabel').textContent = 'CHỜ MỞ BẦU CHỌN';
+          document.getElementById('phaseLabel').textContent = 'GIAI ĐOẠN CHECK-IN';
           const rem = openTs ? Math.max(0, Math.floor((openTs - now) / 1000)) : 0;
           document.getElementById('timerLabel').textContent = openTs ? `${rem}s` : 'SẴN SÀNG';
-          document.getElementById('kingStage').innerHTML = `<div class="sub-label">Sẵn sàng</div>`;
-          document.getElementById('queenStage').innerHTML = `<div class="sub-label">Sẵn sàng</div>`;
+          document.getElementById('kingStage').innerHTML = `<div class="sub-label">Đang mở check-in</div>`;
+          document.getElementById('queenStage').innerHTML = `<div class="sub-label">Đang mở check-in</div>`;
         } else if (st.phase === 'voting') {
           ufoSoundPlayed = false;
           fanfarePlayed = false;
           lastRevealedWordCount = { king: 0, queen: 0 };
-          document.getElementById('phaseLabel').textContent = 'ĐANG BẦU CHỌN';
+          document.getElementById('phaseLabel').textContent = 'GIAI ĐOẠN BẦU CHỌN';
           const rem = closeTs ? Math.max(0, Math.floor((closeTs - now) / 1000)) : 0;
           document.getElementById('timerLabel').textContent = closeTs ? `${rem}s` : 'MỞ';
 
@@ -288,7 +297,7 @@
             : `<div class="sub-label">Đang chờ lượt bầu...</div>`;
         } else if (st.phase === 'closed' && st.results) {
           const secSinceClose = closeTs ? Math.max(0, (now - closeTs) / 1000) : 25;
-          document.getElementById('phaseLabel').textContent = secSinceClose < 25 ? 'CÔNG BỐ KẾT QUẢ' : 'CHUNG CUỘC';
+          document.getElementById('phaseLabel').textContent = 'ĐÃ KẾT THÚC BẦU CHỌN';
           document.getElementById('timerLabel').textContent = secSinceClose < 25 ? `${Math.ceil(25 - secSinceClose)}s` : 'HOÀN TẤT';
 
           renderHalfClosing('kingStage', 'king', secSinceClose, st.results.kingWinners, st.results.kings);
@@ -304,6 +313,7 @@
         const res = await fetch('/api/state');
         if (!res.ok) return;
         const st = await res.json();
+        if (st.now) serverOffsetMs = st.now - Date.now();
         latestState = st;
 
         const events = st.recentEvents || [];
@@ -332,6 +342,7 @@
     loadBackgrounds();
     syncState();
     setInterval(syncState, 1500);
+    setInterval(loadBackgrounds, 4000);
     requestAnimationFrame(renderLoop);
   </script>
 </body>
