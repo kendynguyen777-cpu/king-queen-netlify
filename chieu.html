@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Màn hình chiếu King & Queen</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { width: 100vw; height: 100vh; overflow: hidden; background: #050816; color: #fff; display: flex; flex-direction: column; }
+    .topbar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; gap: 14px; align-items: center; background: rgba(15,23,42,0.8); padding: 8px 18px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.15); font-size: 16px; font-weight: 700; }
+    .sound-btn { position: fixed; top: 12px; right: 16px; z-index: 50; padding: 8px 14px; border-radius: 10px; border: none; background: #f59e0b; color: #0f172a; font-weight: 700; cursor: pointer; }
+    .stage { flex: 1; display: grid; grid-template-columns: 1fr 1fr; width: 100%; height: 100%; }
+    .half { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; background-size: cover; background-position: center; }
+    .half.king { border-right: 2px solid rgba(255,255,255,0.18); background-color: #0c1e4a; }
+    .half.queen { background-color: #4a0c34; }
+    .overlay { position: absolute; inset: 0; background: rgba(6, 10, 25, 0.55); z-index: 1; }
+    .content { position: relative; z-index: 5; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; }
+    .role-badge { font-size: 28px; font-weight: 800; letter-spacing: 2px; margin-bottom: 18px; text-transform: uppercase; }
+    .live-card { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .heart { font-size: 64px; animation: beat 0.7s infinite alternate; }
+    @keyframes beat { from { transform: scale(0.92); } to { transform: scale(1.22); } }
+    .picked-name { font-size: clamp(32px, 4.5vw, 64px); font-weight: 900; text-shadow: 0 6px 24px rgba(0,0,0,0.7); }
+    .sub-label { font-size: 20px; opacity: 0.9; }
+    .dance-pool { position: relative; width: 100%; height: 70%; }
+    .dance-item { position: absolute; font-weight: 800; font-size: 22px; padding: 6px 14px; border-radius: 10px; background: rgba(15,23,42,0.75); transition: transform 0.16s ease-out; white-space: nowrap; }
+    .ufo { font-size: 72px; transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.4s; }
+    .word-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 18px; min-height: 76px; }
+    .word-chip { font-size: clamp(32px, 4vw, 58px); font-weight: 900; color: #fde047; text-shadow: 0 6px 20px rgba(0,0,0,0.8); animation: popIn 0.35s ease-out; }
+    @keyframes popIn { 0% { transform: translateY(-40px) scale(0.6); opacity: 0; } 100% { transform: translateY(0) scale(1); opacity: 1; } }
+    .winner-box { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .winner-name { font-size: clamp(36px, 5vw, 68px); font-weight: 900; color: #facc15; text-shadow: 0 8px 28px rgba(0,0,0,0.85); }
+    .fly-heart { position: fixed; bottom: -40px; font-size: 28px; pointer-events: none; z-index: 30; animation: floatUp 2.2s linear forwards; }
+    @keyframes floatUp { to { transform: translateY(-105vh) scale(1.4); opacity: 0; } }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <span id="phaseLabel">Đang chờ</span>
+    <span>|</span>
+    <span id="timerLabel">--:--</span>
+    <span>|</span>
+    <span id="totalVotesLabel">0 phiếu</span>
+  </div>
+  <button id="btnSound" class="sound-btn">🔊 Bật âm thanh sân khấu</button>
+
+  <div class="stage">
+    <div id="kingHalf" class="half king">
+      <div class="overlay"></div>
+      <div class="content">
+        <div class="role-badge">👑 KING</div>
+        <div id="kingStage"></div>
+      </div>
+    </div>
+
+    <div id="queenHalf" class="half queen">
+      <div class="overlay"></div>
+      <div class="content">
+        <div class="role-badge">👸 QUEEN</div>
+        <div id="queenStage"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    class StageSoundEngine {
+      constructor() { this.ctx = null; this.enabled = false; }
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.enabled = true;
+      }
+      playUfoLanding() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoGain = this.ctx.createGain();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(680, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 1.4);
+        lfo.frequency.setValueAtTime(14, now);
+        lfo.frequency.linearRampToValueAtTime(4, now + 1.4);
+        lfoGain.gain.setValueAtTime(45, now);
+        lfo.connect(lfoGain);
+        lfoGain.connect(osc.frequency);
+        gain.gain.setValueAtTime(0.01, now);
+        gain.gain.linearRampToValueAtTime(0.35, now + 0.3);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now); lfo.start(now);
+        osc.stop(now + 1.5); lfo.stop(now + 1.5);
+      }
+      playWordBoing(stepIndex = 0) {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const baseFreq = 260 + stepIndex * 65;
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(baseFreq * 0.6, now);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.8, now + 0.14);
+        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.32);
+        gain.gain.setValueAtTime(0.4, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now); osc.stop(now + 0.35);
+      }
+      playWinFanfare() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          const t = now + idx * 0.11;
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.22, t);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t); osc.stop(t + 0.85);
+        });
+      }
+    }
+
+    const stageAudio = new StageSoundEngine();
+    document.getElementById('btnSound').addEventListener('click', (e) => {
+      stageAudio.unlock();
+      stageAudio.playWordBoing(1);
+      e.target.textContent = '🔊 Âm thanh đã bật';
+    });
+
+    const seenEvents = new Set();
+    let initialLoadDone = false;
+    let lastKingPicked = '';
+    let lastQueenPicked = '';
+    let latestState = null;
+    let ufoSoundPlayed = false;
+    let fanfarePlayed = false;
+    let lastRevealedWordCount = { king: 0, queen: 0 };
+
+    function spawnFloatingHeart(xPercent) {
+      const h = document.createElement('div');
+      h.className = 'fly-heart';
+      h.textContent = '❤️';
+      h.style.left = `${xPercent + (Math.random() * 18 - 9)}%`;
+      document.body.appendChild(h);
+      setTimeout(() => h.remove(), 2200);
+    }
+
+    async function loadBackgrounds() {
+      const res = await fetch('/api/background');
+      if (!res.ok) return;
+      const bg = await res.json();
+      if (bg.kingBg) document.getElementById('kingHalf').style.backgroundImage = `url("${bg.kingBg}")`;
+      if (bg.queenBg) document.getElementById('queenHalf').style.backgroundImage = `url("${bg.queenBg}")`;
+    }
+
+    function renderHalfClosing(containerId, side, secSinceClose, winners, candidates) {
+      const el = document.getElementById(containerId);
+      const primaryWinner = (winners && winners[0]) ? winners[0].name : 'CHUA CO';
+      const words = primaryWinner.trim().split(/\s+/);
+
+      // 0 -> 10s: đếm ngược khóa sổ
+      if (secSinceClose < 10) {
+        const left = Math.ceil(10 - secSinceClose);
+        el.innerHTML = `<div class="sub-label">Đang tổng hợp phiếu bầu</div><div class="picked-name">${left}</div>`;
+        return;
+      }
+
+      // 10 -> 17s: 7s tên nhảy múa
+      if (secSinceClose < 17) {
+        const names = (candidates && candidates.length) ? candidates.map((c) => c.name) : [primaryWinner];
+        const itemsHtml = names.map((n, i) => {
+          const t = performance.now() / 160 + i * 1.7;
+          const dx = Math.sin(t) * 95;
+          const dy = Math.cos(t * 1.3) * 75;
+          const rot = Math.sin(t * 0.9) * 18;
+          return `<div class="dance-item" style="left:50%;top:50%;transform:translate(-50%,-50%) translate(${dx}px,${dy}px) rotate(${rot}deg)">${n}</div>`;
+        }).join('');
+        el.innerHTML = `<div class="sub-label">Đang quay chọn...</div><div class="dance-pool">${itemsHtml}</div>`;
+        return;
+      }
+
+      // Từ giây 17 trở đi: 2 phi thuyền đáp xuống, thả Họ ở giây 17, rồi nhảy tiếp từng chữ trong 5s (17 -> 22s)
+      if (!ufoSoundPlayed) {
+        ufoSoundPlayed = true;
+        stageAudio.playUfoLanding();
+      }
+
+      const elapsedAfter17 = secSinceClose - 17; // 0 -> 8s (tới giây 25)
+      // Chữ 0 (Họ) hiện ngay từ giây 17; các chữ tiếp theo hiện sau mỗi 1s (tối đa trong 5s đầu từ 17..22)
+      const stepSpan = words.length > 1 ? Math.min(1.0, 4.5 / (words.length - 1)) : 1;
+      let visibleCount = 1;
+      for (let idx = 1; idx < words.length; idx++) {
+        if (elapsedAfter17 >= idx * stepSpan) visibleCount = idx + 1;
+      }
+
+      if (visibleCount > lastRevealedWordCount[side]) {
+        lastRevealedWordCount[side] = visibleCount;
+        stageAudio.playWordBoing(visibleCount - 1);
+      }
+
+      if (secSinceClose < 25) {
+        const shownWords = words.slice(0, visibleCount).map((w) => `<span class="word-chip">${w}</span>`).join('');
+        el.innerHTML = `
+          <div class="ufo">🛸</div>
+          <div class="word-line">${shownWords}</div>
+        `;
+      } else {
+        if (!fanfarePlayed) {
+          fanfarePlayed = true;
+          stageAudio.playWinFanfare();
+        }
+        const winnerText = (winners || []).map((w) => `${w.name} (${w.count} phiếu)`).join(' • ');
+        el.innerHTML = `
+          <div class="winner-box">
+            <div class="heart">🏆</div>
+            <div class="winner-name">${winnerText}</div>
+          </div>
+        `;
+      }
+    }
+
+    function renderLoop() {
+      if (latestState) {
+        const now = Date.now();
+        const st = latestState;
+        const openTs = st.openTime ? Date.parse(st.openTime) : 0;
+        const closeTs = st.closeTime ? Date.parse(st.closeTime) : 0;
+        document.getElementById('totalVotesLabel').textContent = `${st.voteCount || 0} phiếu`;
+
+        if (st.phase === 'waiting_open') {
+          document.getElementById('phaseLabel').textContent = 'CHỜ MỞ BẦU CHỌN';
+          const rem = openTs ? Math.max(0, Math.floor((openTs - now) / 1000)) : 0;
+          document.getElementById('timerLabel').textContent = `${rem}s`;
+          document.getElementById('kingStage').innerHTML = `<div class="sub-label">Sẵn sàng</div>`;
+          document.getElementById('queenStage').innerHTML = `<div class="sub-label">Sẵn sàng</div>`;
+        } else if (st.phase === 'voting') {
+          ufoSoundPlayed = false;
+          fanfarePlayed = false;
+          lastRevealedWordCount = { king: 0, queen: 0 };
+          document.getElementById('phaseLabel').textContent = 'ĐANG BẦU CHỌN';
+          const rem = closeTs ? Math.max(0, Math.floor((closeTs - now) / 1000)) : 0;
+          document.getElementById('timerLabel').textContent = closeTs ? `${rem}s` : 'MỞ';
+
+          document.getElementById('kingStage').innerHTML = lastKingPicked
+            ? `<div class="live-card"><div class="heart">❤️</div><div class="picked-name">${lastKingPicked}</div><div class="sub-label">vừa được bầu chọn!</div></div>`
+            : `<div class="sub-label">Đang chờ lượt bầu...</div>`;
+
+          document.getElementById('queenStage').innerHTML = lastQueenPicked
+            ? `<div class="live-card"><div class="heart">❤️</div><div class="picked-name">${lastQueenPicked}</div><div class="sub-label">vừa được bầu chọn!</div></div>`
+            : `<div class="sub-label">Đang chờ lượt bầu...</div>`;
+        } else if (st.phase === 'closed' && st.results) {
+          const secSinceClose = closeTs ? Math.max(0, (now - closeTs) / 1000) : 25;
+          document.getElementById('phaseLabel').textContent = secSinceClose < 25 ? 'CÔNG BỐ KẾT QUẢ' : 'CHUNG CUỘC';
+          document.getElementById('timerLabel').textContent = secSinceClose < 25 ? `${Math.ceil(25 - secSinceClose)}s` : 'HOÀN TẤT';
+
+          renderHalfClosing('kingStage', 'king', secSinceClose, st.results.kingWinners, st.results.kings);
+          renderHalfClosing('queenStage', 'queen', secSinceClose, st.results.queenWinners, st.results.queens);
+        }
+      }
+      requestAnimationFrame(renderLoop);
+    }
+
+    async function syncState() {
+      const res = await fetch('/api/state');
+      if (!res.ok) return;
+      const st = await res.json();
+      latestState = st;
+
+      const events = st.recentEvents || [];
+      if (!initialLoadDone) {
+        events.forEach((ev) => seenEvents.add(ev.eid));
+        initialLoadDone = true;
+      } else {
+        for (const ev of events) {
+          if (!seenEvents.has(ev.eid)) {
+            seenEvents.add(ev.eid);
+            if (ev.type === 'king') {
+              lastKingPicked = ev.name;
+              spawnFloatingHeart(25);
+              stageAudio.playWordBoing(0);
+            } else if (ev.type === 'queen') {
+              lastQueenPicked = ev.name;
+              spawnFloatingHeart(75);
+              stageAudio.playWordBoing(2);
+            }
+          }
+        }
+      }
+    }
+
+    loadBackgrounds();
+    syncState();
+    setInterval(syncState, 1500);
+    requestAnimationFrame(renderLoop);
+  </script>
+</body>
+</html>
