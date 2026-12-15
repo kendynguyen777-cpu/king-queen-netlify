@@ -1,27 +1,27 @@
 import { getStore } from '@netlify/blobs';
 
-const json = (statusCode, body) => ({
-  statusCode,
-  headers: { 'Content-Type': 'application/json; charset=utf-8' },
-  body: JSON.stringify(body)
-});
+const json = (status, body) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' }
+  });
 
 function toUpperNoAccent(str = '') {
   return str
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/đ/gi, (m) => (m === 'Đ' ? 'D' : 'D'))
+    .replace(/đ/gi, 'D')
     .replace(/[^A-Za-z\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .toUpperCase();
 }
 
-export async function handler(event) {
-  if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
+export default async (req) => {
+  if (req.method !== 'POST') return json(405, { error: 'Method not allowed' });
 
   try {
-    const payload = JSON.parse(event.body || '{}');
+    const payload = await req.json();
     const cleanName = toUpperNoAccent(payload.name || '');
     const gender = payload.gender === 'Nữ' ? 'Nữ' : payload.gender === 'Nam' ? 'Nam' : '';
     const email = (payload.email || '').trim().toLowerCase();
@@ -42,10 +42,10 @@ export async function handler(event) {
       return json(400, { error: 'Đã hết thời gian đăng ký.' });
     }
 
-    if (config.emailDomain && email) {
+    if (config.emailDomain) {
       const domain = config.emailDomain.replace(/^@/, '').trim().toLowerCase();
-      if (!email.endsWith('@' + domain)) {
-        return json(400, { error: `Email phải thuộc tên miền @${domain}.` });
+      if (!email || !email.endsWith('@' + domain)) {
+        return json(400, { error: `Vui lòng nhập email công ty đuôi @${domain}.` });
       }
     }
 
@@ -63,6 +63,6 @@ export async function handler(event) {
 
     return json(200, { ok: true, id: entry.id, name: entry.name, gender: entry.gender });
   } catch (err) {
-    return json(500, { error: err.message || 'Lỗi đăng ký' });
+    return json(500, { error: err.message || 'Lỗi lưu đăng ký.' });
   }
-}
+};

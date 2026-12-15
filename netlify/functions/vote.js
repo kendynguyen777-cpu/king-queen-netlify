@@ -1,18 +1,18 @@
 import { getStore } from '@netlify/blobs';
 
-const json = (statusCode, body) => ({
-  statusCode,
-  headers: { 'Content-Type': 'application/json; charset=utf-8' },
-  body: JSON.stringify(body)
-});
+const json = (status, body) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' }
+  });
 
-export async function handler(event) {
-  if (event.httpMethod !== 'POST') return json(405, { error: 'Method not allowed' });
+export default async (req) => {
+  if (req.method !== 'POST') return json(405, { error: 'Method not allowed' });
 
   try {
-    const { voterId, kingId, queenId } = JSON.parse(event.body || '{}');
+    const { voterId, kingId, queenId } = await req.json();
     if (!voterId || !kingId || !queenId) {
-      return json(400, { error: 'Thiếu thông tin người bầu hoặc lựa chọn King/Queen.' });
+      return json(400, { error: 'Vui lòng chọn đủ 1 King và 1 Queen.' });
     }
     if (voterId === kingId || voterId === queenId) {
       return json(400, { error: 'Bạn không thể tự bầu cho chính mình.' });
@@ -34,7 +34,7 @@ export async function handler(event) {
     const queen = registrants.find((r) => r.id === queenId && r.gender === 'Nữ');
 
     if (!voter || !king || !queen) {
-      return json(400, { error: 'Thông tin ứng viên hoặc người bầu không hợp lệ.' });
+      return json(400, { error: 'Thông tin người bầu hoặc ứng viên không hợp lệ.' });
     }
 
     const votes = (await store.get('votes', { type: 'json' })) || [];
@@ -42,24 +42,18 @@ export async function handler(event) {
       return json(409, { error: 'Bạn đã gửi phiếu bầu trước đó.' });
     }
 
-    votes.push({
-      voterId,
-      kingId,
-      queenId,
-      votedAt: now
-    });
+    votes.push({ voterId, kingId, queenId, votedAt: now });
     await store.setJSON('votes', votes);
 
     const recentEvents = (await store.get('recentEvents', { type: 'json' })) || [];
-    const baseTs = now;
     recentEvents.push(
-      { eid: `e_${baseTs}_k`, type: 'king', name: king.name, at: baseTs },
-      { eid: `e_${baseTs}_q`, type: 'queen', name: queen.name, at: baseTs + 400 }
+      { eid: `e_${now}_k`, type: 'king', name: king.name, at: now },
+      { eid: `e_${now}_q`, type: 'queen', name: queen.name, at: now + 400 }
     );
     await store.setJSON('recentEvents', recentEvents.slice(-60));
 
     return json(200, { ok: true });
   } catch (err) {
-    return json(500, { error: err.message || 'Lỗi gửi phiếu' });
+    return json(500, { error: err.message || 'Lỗi gửi phiếu bầu.' });
   }
-}
+};

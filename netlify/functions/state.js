@@ -1,15 +1,15 @@
 import { getStore } from '@netlify/blobs';
 
-const json = (statusCode, body) => ({
-  statusCode,
-  headers: {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store'
-  },
-  body: JSON.stringify(body)
-});
+const json = (status, body) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store'
+    }
+  });
 
-export async function handler(event) {
+export default async () => {
   try {
     const store = getStore('king-queen-store');
     const config = (await store.get('config', { type: 'json' })) || {
@@ -30,8 +30,10 @@ export async function handler(event) {
       phase = 'waiting_open';
     } else if (closeTs && now >= closeTs) {
       phase = 'closed';
-    } else {
+    } else if (openTs && now >= openTs) {
       phase = 'voting';
+    } else {
+      phase = 'waiting_open';
     }
 
     const kingCandidates = registrants
@@ -87,6 +89,6 @@ export async function handler(event) {
       results
     });
   } catch (err) {
-    return json(500, { error: err.message || 'Lỗi đọc trạng thái' });
+    return json(500, { error: err.message || 'Lỗi đọc trạng thái hệ thống.' });
   }
-}
+};
