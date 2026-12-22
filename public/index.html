@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bình chọn King &amp; Queen</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Be+Vietnam+Pro:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffd1dc;--card:#ffe3ee;--ink:#4a0b29;--gold:#8e1150;--on:#fff;--line:#c4527f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font:16px/1.5 "Be Vietnam Pro",sans-serif}
+body.cr{--bg:#fff6e5;--card:#ffffff;--ink:#3a2a1f;--gold:#8e1150;--on:#fff;--line:#d9c7a0;color-scheme:light}
+body.q{--bg:#ff85b3;--card:#ffe3ee;--ink:#3d0a22;--gold:#6e0d3b;--on:#fff;--line:#a8346a;color-scheme:light}
+body.k{--bg:#001f54;--card:#12336e;--ink:#fff;--gold:#f2c14e;--on:#001f54;--line:#4a68a8;color-scheme:dark}
+main{max-width:640px;margin:auto;padding:24px 16px}
+h1 small{display:block;font-size:min(.42em,3.4vw);white-space:nowrap}
+h1{white-space:pre-line;font:700 2.4rem/1.2 "Playfair Display",serif;color:var(--gold);text-align:center;margin:8px 0 20px}
+h2{font-size:1.1rem;margin:24px 0 8px}
+nav{display:flex;gap:8px;margin-bottom:16px}
+button,input,textarea{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:12px}
+button{cursor:pointer}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--gold)}
+nav button{font-weight:600;font-size:.8rem;padding:4px 18px;border-radius:20px}
+nav{justify-content:center}
+.on{background:var(--gold);color:var(--on);border-color:var(--gold)}
+.row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.row>span,.pick{flex:1;text-align:left;overflow-wrap:anywhere}
+textarea{width:100%;box-sizing:border-box;margin-bottom:8px}
+p{text-align:center}
+#art img{filter:drop-shadow(0 0 10px #fff) drop-shadow(0 0 4px #f2c14e);display:block;width:220px;max-width:70%;margin:auto;animation:wig 2s ease-in-out infinite}
+#art .king,body.k #art .queen{display:none}
+body.k #art .king{display:block}
+@keyframes wig{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@media(prefers-reduced-motion:reduce){#art img{animation:none}}
+.pick:disabled{cursor:default}
+.pick:disabled:not(.on){opacity:.5}
+#art img{width:90px;margin:0;position:relative;animation:run 10s ease-in-out infinite}
+@keyframes run{0%,100%{left:0;transform:rotate(-12deg)}50%{left:calc(100% - 90px);transform:rotate(12deg)}}
+@media(prefers-reduced-motion:reduce){#art img{animation:none;left:calc(50% - 45px)}}
+#logo{display:block;width:90px;position:relative;margin-bottom:20px;animation:logo 10s ease-in-out infinite}
+@keyframes logo{0%,100%{left:0}50%{left:calc(100% - 90px)}}
+@media(prefers-reduced-motion:reduce){#logo{animation:none;margin-inline:auto}}
+#wait{font-size:4rem;text-align:center;animation:flip 2s ease-in-out infinite}
+@keyframes flip{0%,40%{transform:none}60%,100%{transform:rotate(180deg)}}
+#timer{display:flex;align-items:center;justify-content:center;gap:10px;color:var(--gold);margin:0 0 12px}
+#clock{font:700 1.7rem "Be Vietnam Pro",sans-serif;font-variant-numeric:tabular-nums}
+.st{transform-box:fill-box;transform-origin:50% 100%;animation:top 6s linear infinite}
+.sb{transform-box:fill-box;transform-origin:50% 100%;animation:bot 6s linear infinite}
+@keyframes top{from{transform:scaleY(1)}to{transform:scaleY(.05)}}
+@keyframes bot{from{transform:scaleY(.05)}to{transform:scaleY(1)}}
+@media(prefers-reduced-motion:reduce){.st,.sb{animation:none}}
+#wait svg{width:70px;height:105px}
+.sched{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.sched input{flex:1}
+.res{text-align:center;margin:48px 0}
+.res small{display:block;font-size:1rem;opacity:.85}
+.res b{display:block;font:700 2rem/1.3 "Playfair Display",serif;color:var(--gold)}
+.res .ico{display:block;width:76px;height:76px;margin:0 auto 4px;filter:drop-shadow(0 2px 3px #0003)}
+body.adm main{max-width:1040px}
+body.adm #cols{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
+@media(max-width:760px){body.adm #cols{grid-template-columns:1fr}}
+#vlist{max-height:68vh;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.vrow{padding:8px 12px;border-bottom:1px solid var(--line)}
+.vrow:last-child{border-bottom:0}
+.vrow b{display:block}
+.vrow span{font-size:.9rem;opacity:.85}
+#slogan{font:700 1.25rem/1.4 "Playfair Display",serif;margin:-10px 0 20px}
+</style>
+</head>
+<body>
+<main>
+<div id="art"><img class="queen" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20200%20200%22%20width%3D%22400%22%20height%3D%22400%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%20cx%3D%22.45%22%20cy%3D%22.3%22%20r%3D%22.75%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff7a8%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23ffd33d%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23f59a0b%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22112%22%20r%3D%2284%22%20fill%3D%22url%28%23g%29%22%20stroke%3D%22%23b8700a%22%20stroke-width%3D%223%22/%3E%3Cpath%20d%3D%22M58%2044L52%206l27%2018%2021-22%2021%2022%2027-18-6%2038q-42-12-84%200z%22%20fill%3D%22%23ffc21a%22%20stroke%3D%22%238a5a0a%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%2228%22%20r%3D%226%22%20fill%3D%22%23e8336d%22/%3E%3Cellipse%20cx%3D%2272%22%20cy%3D%2298%22%20rx%3D%2210%22%20ry%3D%2215%22%20fill%3D%22%235a2d14%22/%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2292%22%20r%3D%224%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M114%20102q15-18%2032%200M62%2082l-10-6M148%2098l10-7%22%20fill%3D%22none%22%20stroke%3D%22%235a2d14%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22/%3E%3Cg%20fill%3D%22%23ff6b6b%22%20opacity%3D%22.55%22%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22130%22%20rx%3D%2215%22%20ry%3D%2210%22/%3E%3Cellipse%20cx%3D%22148%22%20cy%3D%22130%22%20rx%3D%2215%22%20ry%3D%2210%22/%3E%3C/g%3E%3Cpath%20d%3D%22M68%20136q32%2046%2064%200q-32%2012-64%200z%22%20fill%3D%22%23c2184b%22%20stroke%3D%22%238c1035%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" alt="Hoàng Hậu"><img class="king" src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20200%20200%22%20width%3D%22400%22%20height%3D%22400%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%20cx%3D%22.45%22%20cy%3D%22.3%22%20r%3D%22.75%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff7a8%22/%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23ffd33d%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23f59a0b%22/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22112%22%20r%3D%2284%22%20fill%3D%22url%28%23g%29%22%20stroke%3D%22%23b8700a%22%20stroke-width%3D%223%22/%3E%3Cpath%20d%3D%22M58%2044L52%206l27%2018%2021-22%2021%2022%2027-18-6%2038q-42-12-84%200z%22%20fill%3D%22%23ffc21a%22%20stroke%3D%22%238a5a0a%22%20stroke-width%3D%223%22%20stroke-linejoin%3D%22round%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%2228%22%20r%3D%226%22%20fill%3D%22%232f80ed%22/%3E%3Cg%20fill%3D%22%231d1d24%22%3E%3Cpath%20d%3D%22M38%2086h56q2%2036-27%2036T38%2086zM106%2086h56q0%2036-29%2036t-27-36z%22/%3E%3C/g%3E%3Cpath%20d%3D%22M20%2084l18%204M92%2090q8-6%2016%200M162%2088l18-4%22%20stroke%3D%22%231d1d24%22%20stroke-width%3D%226%22%20fill%3D%22none%22/%3E%3Cpath%20d%3D%22M50%2094l18-2M118%2094l18-2%22%20stroke%3D%22%23fff%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%20opacity%3D%22.6%22/%3E%3Cpath%20d%3D%22M60%20138q40%2014%2080%200q-6%2042-40%2042t-40-42z%22%20fill%3D%22%237a2410%22/%3E%3Cpath%20d%3D%22M63%20141q37%2011%2074%200l-3%2010q-34%209-68%200z%22%20fill%3D%22%23fff%22/%3E%3C/svg%3E" alt="Nhà Vua"></div>
+<h1 id="title">Queen</h1>
+<p id="slogan"></p>
+<div id="timer"><span id="clock"></span></div>
+<nav id="nav"></nav>
+<p id="msg">Đang tải…</p>
+<div id="start" hidden>
+  <div class="row"><input id="guest" style="flex:1" maxlength="40" placeholder="Nhập tên của bạn" aria-label="Tên của bạn"></div>
+  <div class="row"><button id="enter" class="on" style="flex:1">Vào bình chọn</button></div>
+</div>
+<div id="login" hidden>
+  <div class="row"><input id="pass" type="password" style="flex:1" placeholder="Mật khẩu admin" aria-label="Mật khẩu admin"></div>
+  <div class="row"><button id="go" class="on" style="flex:1">Đăng nhập</button></div>
+</div>
+<div id="cols">
+  <div id="app"></div>
+  <aside id="voters" hidden>
+    <h2 id="vcount"></h2>
+    <input id="vsearch" type="search" placeholder="Tìm tên người bình chọn" aria-label="Tìm tên người bình chọn" style="width:100%;box-sizing:border-box;margin-bottom:8px">
+    <div id="vlist"></div>
+  </aside>
+</div>
+<div id="add" hidden>
+  <button id="mode"></button>
+  <h2>Lịch bình chọn</h2>
+  <label class="sched">Bắt đầu<input id="startAt" type="datetime-local"></label>
+  <label class="sched">Kết thúc<input id="endAt" type="datetime-local"></label>
+  <div class="row"><button id="saveT">Lưu lịch</button><button id="stopT">Xóa lịch</button></div>
+  <button onclick="location.hash='vote'">Xem giao diện khách</button>
+  <h2>Thêm người được bình chọn</h2>
+  <textarea id="names" rows="4" placeholder="Mỗi dòng một tên"></textarea>
+  <button id="addQ">Thêm vào Queen</button> <button id="addK">Thêm vào King</button>
+</div>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+const pending={};
+let skew=0;const now=()=>Date.now()+skew;
+let review=false;
+let guest='',started=false,waitedStart=false,hold='';
+try{document.getElementById('guest').value=localStorage.getItem('guest')||''}catch(e){}
+document.getElementById('slogan').before(document.getElementById('art'));
+let armed=false,cfg={test:true,round:1};
+const fmt=r=>{const z=n=>String(n).padStart(2,'0'),h=Math.floor(r/3600000);return (h?h+':':'')+z(Math.floor(r/60000)%60)+':'+z(Math.floor(r/1000)%60)};
+const phase=()=>cfg.startAt>0&&now()<cfg.startAt?'before':cfg.endAt>0&&now()>cfg.endAt?'after':'open';
+const ended=()=>phase()!=='open';
+const at=t=>{const d=new Date(t),z=n=>String(n).padStart(2,'0');return z(d.getHours())+':'+z(d.getMinutes())+' ngày '+z(d.getDate())+'/'+z(d.getMonth()+1)};
+let lastPhase='open',schedDirty=false,waitSince=0,shown=false;
+const REVEAL=20000;
+const toLocal=t=>t>0?new Date(t-new Date(t).getTimezoneOffset()*60000).toISOString().slice(0,16):'';
+function fillSched(){if(schedDirty)return;$('startAt').value=toLocal(cfg.startAt);$('endAt').value=toLocal(cfg.endAt)}
+function tick(){
+  if(waitSince){
+    if(shown){$('clock').textContent='';return}
+    const r=Math.ceil((waitSince+REVEAL-Date.now())/1000);
+    if(!resultsFetched&&r<=4){resultsFetched=true;load(true).then(render).catch(()=>{resultsFetched=false})}
+    if(r<=0){render();return}
+    $('clock').textContent='Kết quả sau '+r+'s';return;
+  }
+  const p=phase();
+  $('clock').textContent=p==='before'?'Mở bình chọn sau '+fmt(cfg.startAt-now()):p==='after'?'Hết giờ bình chọn':cfg.endAt>0?'Còn '+fmt(cfg.endAt-now()):'';
+  if(p!==lastPhase){lastPhase=p;render()}
+}
+setInterval(tick,1000);
+
+const setMode=n=>run(()=>api({action:'mode',test:n.test}).then(()=>load()),n.test?'Đã mở chế độ test.':'Đã khóa. Phiếu tính lại từ đầu.');
+let uid='',canEdit=false,pass='',cands=[],votes=[],myVote={},tab='q',ready=0,busy=false,confirmId='',resultsFetched=false;
+try{uid=localStorage.getItem('id')||'';if(!/^[\w-]{8,40}$/.test(uid)){uid=crypto.randomUUID();localStorage.setItem('id',uid)}pass=sessionStorage.getItem('pass')||''}catch(e){}
+if(!uid)uid=crypto.randomUUID();
+async function api(body){
+  const r=await fetch('/api',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({...body,voter:uid,pass})});
+  if(!r.ok){const e=new Error('http '+r.status);e.status=r.status;throw e}
+  return r.json();
+}
+async function load(results){
+  const d=await api({action:'list',results:!!results});
+  skew=d.now-Date.now();
+  cands=d.cands||[];cfg=d.cfg||{test:true,round:1};myVote=d.mine||{};
+  if(d.votes)votes=d.votes;
+  ready=2;
+  return d;
+}
+const admin=()=>location.hash==='#admin';
+const say=t=>$('msg').textContent=t;
+function btn(text,fn,cls){const b=document.createElement('button');b.textContent=text;b.className=cls||'';b.onclick=fn;return b}
+async function run(job,ok){
+  if(busy)return;busy=true;
+  try{await job();say(ok)}catch(e){say(e.status===409?'Thiết bị này đã chốt phiếu rồi.':e.status===401?'Sai mật khẩu admin.':'Không lưu được. Hãy kiểm tra mạng rồi thử lại.')}
+  busy=false;
+}
+function render(){
+  const a=admin();
+  if(!a&&!review){const m0=myVote;tab=(m0.round||1)===cfg.round&&m0.q?'k':'q'}
+  if(hold)tab=hold;
+  document.body.className=a?'adm':tab==='k'?'k':'q';
+  $('voters').hidden=true;
+  $('title').textContent=a?'Quản lý bình chọn':tab==='q'?'The Queen':'The King';
+  $('art').hidden=a;
+  $('slogan').textContent=a?'':tab==='q'?'Một cú chạm, định ngôi Hoàng Hậu':'Một phiếu bầu, định cả giang sơn';
+  $('mode').textContent=armed?'Bấm lần nữa để xác nhận':cfg.test?'Đang test. Bấm để khóa và xóa phiếu thử':'Đã khóa 1 lần vote. Bấm để mở test';
+  $('add').hidden=!(a&&canEdit);
+  $('nav').replaceChildren();
+  const app=$('app');app.replaceChildren();
+  $('start').hidden=a||!!guest||phase()==='after';
+  if(!a&&guest&&!started&&waitedStart&&phase()!=='before')started=true;
+  if(!a&&phase()!=='after'&&(!guest||!started||phase()==='before')){
+    document.body.className='cr';
+    $('title').innerHTML='<small>CHÀO MỪNG BẠN ĐẾN VỚI CUỘC BÌNH CHỌN</small>\nThe Queen &amp; The King';
+    $('slogan').textContent=guest?'Xin chào '+guest+'!':'';
+    $('nav').replaceChildren();$('art').hidden=true;
+    const w=document.createElement('p');
+    if(phase()==='before'){
+      if(guest)waitedStart=true;
+      w.textContent='Bình chọn sẽ mở lúc '+at(cfg.startAt)+'.'+(guest?' Bạn hãy chờ nhé!':'');app.append(w);
+    }else if(guest){
+      w.textContent='Bình chọn đã mở. Bạn sẵn sàng chưa?';app.append(w);
+      app.append(btn('Bắt đầu bình chọn',()=>{started=true;say('');render()},'on'));
+    }
+    return;
+  }
+  if(ready<2)return;
+  $('login').hidden=!(a&&!canEdit);
+  if(a&&!canEdit)return;
+  if(a)fillSched();
+  let mine={...myVote};
+  if((mine.round||1)!==cfg.round)mine={};
+  const over=phase()==='after',done=!!(mine.q&&mine.k);
+  if(!a&&((done&&!review)||over)&&!hold){
+    if(!waitSince)waitSince=Date.now();
+    const was=shown;shown=Date.now()-waitSince>=REVEAL;
+    say('');document.body.className='cr';$('nav').replaceChildren();$('art').hidden=true;
+    if(!shown){
+      $('title').textContent='Đang chờ kết quả';$('slogan').textContent=done?'Cảm ơn '+(guest?guest+'! ':'')+'Phiếu của bạn đã được ghi nhận.':'Đã hết giờ bình chọn.';
+      for(const [c,label] of [['q','Queen'],['k','King']]){
+        const p=document.createElement('p'),x=cands.find(y=>y.id===mine[c]);
+        p.textContent=label+' bạn chọn: '+(x?x.name:'chưa chọn');app.append(p);
+      }
+      const t=document.createElement('p');t.textContent='Hãy chờ Ban tổ chức công bố nhé! 🎉';app.append(t);
+    }else{
+      $('title').textContent='Kết quả';$('slogan').textContent='Xin chúc mừng!';
+      for(const [c,label] of [['q','The Queen'],['k','The King']]){
+        const n={};
+        votes.filter(v=>(v.round||1)===cfg.round&&v[c]).forEach(v=>{n[v[c]]=(n[v[c]]||0)+1});
+        const m=Math.max(0,...Object.values(n));
+        const d=document.createElement('div');d.className='res';
+        const sm=document.createElement('img');sm.src=document.querySelector('#art .'+(c==='q'?'queen':'king')).src;sm.alt=label;sm.className='ico';
+        const b=document.createElement('b');b.textContent=(m>0?cands.filter(x=>x.cat===c&&n[x.id]===m).map(x=>x.name).join(' & '):'')||'Chưa có phiếu';
+        d.append(sm,b);app.append(d);
+      }
+      if(!was)celebrate();
+    }
+    if(cfg.test&&!over)app.append(btn('Chọn lại (đang test)',()=>{review=true;tab='q';say('');render()}));
+    return;
+  }
+  waitSince=0;shown=false;resultsFetched=false;
+if(a)renderVoters();
+for(const c of a?['q','k']:[tab]){
+    const list=cands.filter(x=>x.cat===c);
+    const count=id=>votes.filter(v=>(v.round||1)===cfg.round&&v[c]===id).length;
+    if(a){const h=document.createElement('h2');h.textContent=c==='q'?'Queen':'King';app.append(h);list.sort((x,y)=>count(y.id)-count(x.id))}
+    if(!list.length){const p=document.createElement('p');p.textContent='Chưa có ai trong danh sách.';app.append(p)}
+    for(const x of list){
+      const row=document.createElement('div');row.className='row';
+      if(a){
+        const s=document.createElement('span');s.textContent=x.name+': '+count(x.id)+' phiếu';
+        row.append(s,btn(confirmId===x.id?'Bấm lần nữa để xóa':'Xóa',()=>{
+          if(confirmId!==x.id){confirmId=x.id;render();return}
+          run(()=>api({action:'del',key:x.id}).then(()=>load()),'Đã xóa.')}));
+      }else{
+        const on=(cfg.test?pending[c]||mine[c]:mine[c]||pending[c])===x.id;
+        const vote=()=>run(async()=>{
+          hold=c;
+          try{
+            try{await api({action:'vote',cat:c,cand:x.id,name:guest})}
+            catch(e){if(e.status===409){await load();throw e}if(e.status===403){say('Chưa đến hoặc đã hết giờ bình chọn.');await load();return}throw e}
+            myVote={...mine,round:cfg.round,[c]:x.id,name:guest};
+            await party(c);if(c==='q')tab='k';else review=false;
+          }finally{hold='';render()}
+        },'');
+        row.append(btn((on?'✓ ':'')+x.name,()=>{pending[c]=x.id;say(cfg.test?'Đang test: chốt xong vẫn đổi được.':'Bấm “Chốt” để xác nhận. Chốt rồi không đổi được.');render()},'pick'+(on?' on':'')));
+        if(on&&!ended()&&(cfg.test?pending[c]&&pending[c]!==mine[c]:!mine[c]))row.append(btn('Chốt',vote,'on'));
+        if((mine[c]&&!cfg.test)||ended())row.firstChild.disabled=true;
+      }
+      app.append(row);
+    }
+  }
+}
+const COIN='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60" width="120" height="120"><path d="M30 30C16 24 15 6 25 4l5 5 5-5c10 2 9 20-5 26z" fill="#f20d0d" stroke="#b30000" stroke-width="1.5" transform="rotate(0 30 30)"/><path d="M30 30C16 24 15 6 25 4l5 5 5-5c10 2 9 20-5 26z" fill="#f20d0d" stroke="#b30000" stroke-width="1.5" transform="rotate(72 30 30)"/><path d="M30 30C16 24 15 6 25 4l5 5 5-5c10 2 9 20-5 26z" fill="#f20d0d" stroke="#b30000" stroke-width="1.5" transform="rotate(144 30 30)"/><path d="M30 30C16 24 15 6 25 4l5 5 5-5c10 2 9 20-5 26z" fill="#f20d0d" stroke="#b30000" stroke-width="1.5" transform="rotate(216 30 30)"/><path d="M30 30C16 24 15 6 25 4l5 5 5-5c10 2 9 20-5 26z" fill="#f20d0d" stroke="#b30000" stroke-width="1.5" transform="rotate(288 30 30)"/><circle cx="30" cy="30" r="7" fill="#b30000"/><path d="M30 30l-10-6M30 30l10-6M30 30v12M30 30l-8 9M30 30l8 9" stroke="#7a0000" stroke-width="1.5"/><g fill="#ffe066"><circle cx="20" cy="24" r="2"/><circle cx="40" cy="24" r="2"/><circle cx="30" cy="42" r="2"/><circle cx="22" cy="39" r="2"/><circle cx="38" cy="39" r="2"/></g></svg>';
+const GEM='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 60" width="120" height="120"><ellipse cx="30" cy="14" rx="11" ry="13" fill="#ffd60a" stroke="#d99a00" stroke-width="1.5" transform="rotate(0 30 30)"/><ellipse cx="30" cy="14" rx="11" ry="13" fill="#ffd60a" stroke="#d99a00" stroke-width="1.5" transform="rotate(72 30 30)"/><ellipse cx="30" cy="14" rx="11" ry="13" fill="#ffd60a" stroke="#d99a00" stroke-width="1.5" transform="rotate(144 30 30)"/><ellipse cx="30" cy="14" rx="11" ry="13" fill="#ffd60a" stroke="#d99a00" stroke-width="1.5" transform="rotate(216 30 30)"/><ellipse cx="30" cy="14" rx="11" ry="13" fill="#ffd60a" stroke="#d99a00" stroke-width="1.5" transform="rotate(288 30 30)"/><circle cx="30" cy="30" r="8" fill="#f59f00"/><path d="M30 30l-9-6M30 30l9-6M30 30v11M30 30l-7 8M30 30l7 8" stroke="#a34b00" stroke-width="1.5"/><circle cx="30" cy="30" r="3" fill="#a34b00"/></svg>';
+let vq='';
+function renderVoters(){
+  $('voters').hidden=false;
+  const nm=id=>{const x=cands.find(y=>y.id===id);return x?x.name:'chưa chọn'};
+  const all=votes.filter(v=>(v.round||1)===cfg.round);
+  const list=all.filter(v=>(v.name||'Ẩn danh').toLowerCase().includes(vq.trim().toLowerCase()))
+    .sort((a,b)=>(a.name||'').localeCompare(b.name||'','vi'));
+  $('vcount').textContent='Người đã bình chọn ('+all.length+')';
+  const box=$('vlist');box.replaceChildren();
+  if(!list.length){const e=document.createElement('div');e.className='vrow';e.textContent=all.length?'Không tìm thấy tên này.':'Chưa có ai bình chọn.';box.append(e)}
+  for(const v of list){
+    const r=document.createElement('div');r.className='vrow';
+    const b=document.createElement('b');b.textContent=v.name||'Ẩn danh';
+    const t=document.createElement('span');t.textContent='Queen: '+nm(v.q)+' · King: '+nm(v.k);
+    r.append(b,t);box.append(r);
+  }
+}
+$('vsearch').oninput=e=>{vq=e.target.value;renderVoters()};
+function celebrate(){party('q');party('k')}
+function party(cat){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return Promise.resolve();
+  for(let i=0;i<40;i++){
+    const e=document.createElement('span');
+    e.textContent=cat==='q'?'🌹':['👑','🎉','✨','💖'][i%4];
+    e.innerHTML='<img alt="" style="width:1em;filter:drop-shadow(0 3px 3px #0006)" src="data:image/svg+xml,'+encodeURIComponent(cat==='q'?COIN:GEM)+'">';
+    e.style.cssText='position:fixed;top:-90px;pointer-events:none;font-size:'+(16+Math.random()*20)+'px;left:'+Math.random()*92+'vw';
+    document.body.append(e);
+    const an=e.animate([{transform:'none'},{transform:'translateY(110vh) '+'rotate('+(Math.random()*720-360)+'deg)'}],{duration:1100+Math.random()*700,delay:i*45+Math.random()*100,fill:'both'});
+    an.onfinish=()=>e.remove();
+  }
+  return new Promise(r=>setTimeout(r,3800));
+}
+async function add(cat){
+  const names=$('names').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!names.length)return say('Hãy nhập ít nhất một tên.');
+  run(async()=>{
+    await api({action:'add',cat,names});await load();
+    $('names').value='';
+  },'Đã thêm '+names.length+' người.');
+}
+$('mode').onclick=()=>{
+  if(!armed){armed=true;render();return}
+  armed=false;
+  setMode(cfg.test?{test:false,round:cfg.round+1}:{test:true,round:cfg.round});
+};
+$('enter').onclick=()=>{
+  const n=$('guest').value.trim();
+  if(!n)return say('Bạn hãy nhập tên trước nhé.');
+  guest=n;try{localStorage.setItem('guest',n)}catch(e){}
+  say('');render();
+};
+schedDirty=false;
+$('startAt').oninput=$('endAt').oninput=()=>{schedDirty=true};
+const saveSched=(s,e,ok)=>{schedDirty=false;run(()=>api({action:'schedule',startAt:s,endAt:e}).then(()=>load()),ok)};
+$('saveT').onclick=()=>{
+  const s=$('startAt').value?new Date($('startAt').value).getTime():0,e=$('endAt').value?new Date($('endAt').value).getTime():0;
+  if(!s&&!e)return say('Hãy chọn giờ bắt đầu hoặc giờ kết thúc.');
+  if(s&&e&&e<=s)return say('Giờ kết thúc phải sau giờ bắt đầu.');
+  saveSched(s,e,'Đã lưu lịch bình chọn.');
+};
+$('stopT').onclick=()=>{$('startAt').value='';$('endAt').value='';saveSched(0,0,'Đã xóa lịch bình chọn.')};
+$('addQ').onclick=()=>add('q');$('addK').onclick=()=>add('k');
+tick();
+onhashchange=async()=>{say('');await tryAdmin();render()};
+render();
+const doLogin=async()=>{
+  pass=$('pass').value;
+  try{await api({action:'login'});canEdit=true;try{sessionStorage.setItem('pass',pass)}catch(e){}say('');await load();render()}
+  catch(e){pass='';say(e.status===401?'Sai mật khẩu.':'Không kết nối được. Hãy thử lại.')}
+};
+$('go').onclick=doLogin;$('pass').onkeydown=e=>{if(e.key==='Enter')doLogin()};
+try{await load();say('')}catch(e){say('Không kết nối được máy chủ. Hãy tải lại trang.')}
+const tryAdmin=async()=>{if(!admin()||canEdit)return;try{await api({action:'login'});canEdit=true;await load()}catch(e){pass=''}};
+await tryAdmin();
+render();
+setInterval(()=>{
+  if(hold||busy||document.hidden)return;
+  load(shown).then(render).catch(()=>{});
+},admin()?8000:15000);
+</script>
+</body>
+</html>
