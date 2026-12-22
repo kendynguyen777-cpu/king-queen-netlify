@@ -1,0 +1,6 @@
+{
+  "name": "bau-chon-king-queen",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@netlify/blobs": "^10.7.0" }
+}
